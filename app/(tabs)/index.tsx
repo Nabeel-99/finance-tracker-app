@@ -20,7 +20,7 @@ const expensesData: Expenses[] = [
   { category: "Food", amount: 456, color: "#0EA5E9" },
   { category: "Transport", amount: 320, color: "#06B6D4" },
   { category: "Shopping", amount: 280, color: "#A78BFA" },
-  { category: "Other", amount: 192, color: "#0d0d0d" },
+  { category: "Other", amount: 192, color: "#1f1f1f" },
 ];
 
 const recentData = [
@@ -169,6 +169,7 @@ const Index = () => {
             radius={120}
             innerRadius={80}
             innerCircleColor="#1d1d1d"
+            isAnimated
             centerLabelComponent={() => (
               <View className="flex-1 items-center justify-center">
                 <Text className="text-white/70 text-sm">Total</Text>

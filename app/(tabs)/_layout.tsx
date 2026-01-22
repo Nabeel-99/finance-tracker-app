@@ -21,7 +21,7 @@ const _layout = () => {
             <Ionicons
               name={focused ? "home" : "home-outline"}
               size={size}
-              color={"white"}
+              color={focused ? "white" : "#ffffff80"}
             />
           ),
         }}
@@ -36,7 +36,7 @@ const _layout = () => {
             <Ionicons
               name={focused ? "stats-chart" : "stats-chart-outline"}
               size={size}
-              color={"white"}
+              color={focused ? "white" : "#ffffff80"}
             />
           ),
         }}
@@ -51,7 +51,7 @@ const _layout = () => {
             <Ionicons
               name={focused ? "wallet" : "wallet-outline"}
               size={size}
-              color={"white"}
+              color={focused ? "white" : "#ffffff80"}
             />
           ),
         }}
@@ -66,7 +66,7 @@ const _layout = () => {
             <Ionicons
               name={focused ? "settings" : "settings-outline"}
               size={size}
-              color={"white"}
+              color={focused ? "white" : "#ffffff80"}
             />
           ),
         }}
