@@ -25,14 +25,10 @@ const WelcomeScreen = () => {
     checkUser();
   }, []);
 
-  const handleNavigation = async () => {
-    try {
-      await AsyncStorage.setItem("hasSeenOnboarding", "true");
-      router.replace("/onboarding");
-    } catch (error) {
-      console.log("error", error);
-    }
+  const handleNavigation = () => {
+    router.push("/onboarding");
   };
+
   if (isChecking) {
     return (
       <View className="flex-1 bg-black items-center justify-center">
@@ -52,15 +48,13 @@ const WelcomeScreen = () => {
           shadowOpacity: 0.5,
           shadowRadius: 20,
           elevation: 10,
-        }}
-      >
+        }}>
         <LinearGradient
           colors={["#667eea", "#764ba2"]}
           style={{
             padding: 25,
             borderRadius: 20,
-          }}
-        >
+          }}>
           <Text className="text-5xl">💰</Text>
         </LinearGradient>
         <Text className="text-white font-bold text-4xl">Finance Tracker</Text>
@@ -74,8 +68,7 @@ const WelcomeScreen = () => {
           className=""
           activeOpacity={0.7}
           style={{ width: "100%" }}
-          onPress={handleNavigation}
-        >
+          onPress={handleNavigation}>
           <View
             style={{
               shadowColor: "#667eea",
@@ -84,23 +77,21 @@ const WelcomeScreen = () => {
               shadowRadius: 20,
               elevation: 10,
             }}
-            className="w-[250px]"
-          >
+            className="w-[250px]">
             <LinearGradient
               colors={["#667eea", "#764ba2"]}
-              style={{ borderRadius: 100 }}
-            >
+              style={{ borderRadius: 100 }}>
               <Text className="text-white text-xl text-center font-bold p-5">
                 Get Started
               </Text>
             </LinearGradient>
           </View>
         </TouchableOpacity>
-        <TouchableOpacity>
+        {/* <TouchableOpacity>
           <Text className="text-white/70 font-medium text-lg">
             I already have an account
           </Text>
-        </TouchableOpacity>
+        </TouchableOpacity> */}
       </View>
     </View>
   );

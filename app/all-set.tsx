@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React from "react";
@@ -26,6 +27,15 @@ const AllSet = () => {
       description: "All your data stays on your device, completely offline",
     },
   ];
+
+  const startTracking = async () => {
+    try {
+      await AsyncStorage.setItem("hasSeenOnboarding", "true");
+      router.replace("/(tabs)");
+    } catch (error) {
+      console.log("error", error);
+    }
+  };
   return (
     <View className="flex-1 gap-3 bg-black pt-14 px-6">
       <ScrollView
@@ -59,7 +69,7 @@ const AllSet = () => {
           className="mt-24  "
           activeOpacity={0.7}
           style={{ width: "100%" }}
-          onPress={() => router.replace("/(tabs)")}>
+          onPress={startTracking}>
           <View
             style={{
               shadowColor: "#667eea",

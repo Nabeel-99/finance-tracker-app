@@ -4,6 +4,7 @@ export interface Expenses {
   category: string;
   currency?: string;
   color?: string;
+  date: Date;
 }
 
 export interface Currency {

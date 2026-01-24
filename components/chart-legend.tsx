@@ -1,3 +1,4 @@
+import { useUserData } from "@/context/UserContext";
 import React from "react";
 import { Text, View } from "react-native";
 
@@ -17,6 +18,7 @@ export const ChartLegend: React.FC<ChartLegendProps> = ({
   items,
   columns = 2,
 }) => {
+  const { userData } = useUserData();
   return (
     <View
       className={`flex-row flex-wrap ${columns === 2 ? "justify-between" : ""}`}>
@@ -29,7 +31,8 @@ export const ChartLegend: React.FC<ChartLegendProps> = ({
           <View className="flex-1 flex-row justify-between">
             <Text className="text-white/80 text-sm">{item.label}</Text>
             <Text className="text-white text-base font-semibold">
-              ${item.amount}
+              {userData.currency.symbol}
+              {item.amount}
             </Text>
           </View>
         </View>

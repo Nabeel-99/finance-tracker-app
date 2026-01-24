@@ -1,6 +1,12 @@
 import { ChartLegend } from "@/components/chart-legend";
 import { Progress, ProgressFilledTrack } from "@/components/ui/progress";
 import { Expenses } from "@/constants/interface";
+import {
+  CATEGORY_COLORS,
+  formatCurrency,
+  mapCategory,
+} from "@/constants/utils";
+import { useUserData } from "@/context/UserContext";
 import { Ionicons } from "@expo/vector-icons";
 import AntDesign from "@expo/vector-icons/AntDesign";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -16,35 +22,26 @@ import {
 } from "react-native";
 import { PieChart } from "react-native-gifted-charts";
 
-const expensesData: Expenses[] = [
-  { category: "Food", amount: 456, color: "#0EA5E9" },
-  { category: "Transport", amount: 320, color: "#06B6D4" },
-  { category: "Shopping", amount: 280, color: "#A78BFA" },
-  { category: "Other", amount: 192, color: "#1f1f1f" },
-];
-
-const recentData = [
-  {
-    category: "Food",
-    title: "Lunch at Chipotle",
-    date: "Today, 2:30 PM",
-    amount: 12.99,
-  },
-  {
-    category: "Transport",
-    title: "Uber to Office",
-    date: "Today, 9:15 PM",
-    amount: 18.2,
-  },
-];
 const Index = () => {
-  const [expenses, setExpenses] = useState<Expenses[]>(expensesData);
+  const { userData } = useUserData();
+  const [expenses, setExpenses] = useState<Expenses[]>([]);
   const [loading, setLoading] = useState(true);
   const today = new Date().toLocaleDateString("en-US", {
     day: "numeric",
     month: "long",
     year: "numeric",
   });
+
+  const getWeeklySpending = () => {
+    const now = new Date();
+    const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+    return expenses
+      .filter((expense) => new Date(expense.date) >= weekAgo)
+      .reduce((sum, expense) => sum + Number(expense.amount), 0);
+  };
+
+  const weeklySpending = getWeeklySpending();
 
   useEffect(() => {
     const getExpenses = async () => {
@@ -65,29 +62,31 @@ const Index = () => {
     getExpenses();
   }, []);
 
-  const total = expenses.reduce((sum, expense) => sum + expense.amount, 0);
+  const total = expenses.reduce(
+    (sum, expense) => sum + Number(expense.amount),
+    0
+  );
+
+  const dailyAvg = total / 31;
+
+  const getCategoryColor = (category: string) => {
+    return CATEGORY_COLORS[category] || "#6B7280";
+  };
 
   const chartData = expenses.map((expense) => ({
     value: (expense.amount / total) * 100,
-    color: expense.color,
+    color: getCategoryColor(expense.category),
   }));
 
   const legendItems = expenses.map((expense) => ({
-    color: expense.color || "#000",
+    color: getCategoryColor(expense.category),
     label: expense.category,
     value: Math.round((expense.amount / total) * 100),
     amount: expense.amount,
   }));
+  const progress = (total / Number(userData.monthlyBudget)) * 100;
 
-  const mapCategory: Record<string, string> = {
-    Food: "🍔",
-    Transport: "🚗",
-    Gaming: "🎮",
-    Health: "💊",
-    Clothing: "👕",
-    Utilities: "🏠",
-  };
-
+  // List header cards
   const ListHeader = () => (
     <View style={{ gap: 10 }}>
       {/* Welcome card */}
@@ -117,8 +116,7 @@ const Index = () => {
               Total Spent
             </Text>
             <Text className="text-white/90 text-6xl font-bold">
-              {expenses[0]?.currency || "$"}
-              {total.toFixed(2)}
+              {formatCurrency(total, userData.currency.symbol)}
             </Text>
             <View className="flex flex-row gap-3">
               <View className="p-3 flex items-center justify-center bg-white/50 rounded-2xl">
@@ -126,12 +124,26 @@ const Index = () => {
               </View>
               <View className="flex-1">
                 <Text className="text-white font-medium text-lg">
-                  $650 remaining
+                  {formatCurrency(
+                    Number(userData.monthlyBudget) - total,
+                    userData.currency.symbol
+                  )}{" "}
+                  remaining
                 </Text>
-                <Text className="text-white/80">of $1,000 budget</Text>
+                <Text className="text-white/80">
+                  of{" "}
+                  {formatCurrency(
+                    Number(userData.monthlyBudget),
+                    userData.currency.symbol
+                  )}{" "}
+                  budget
+                </Text>
               </View>
             </View>
-            <Progress value={70} size="sm" orientation="horizontal">
+            <Progress
+              value={Math.min(progress, 100)}
+              size="sm"
+              orientation="horizontal">
               <ProgressFilledTrack />
             </Progress>
           </View>
@@ -143,12 +155,16 @@ const Index = () => {
         <View className="flex-1 gap-2 border bg-[#1d1d1d] rounded-3xl p-4">
           <Text className="font-bold text-white text-2xl">📊</Text>
           <Text className="text-white/70 text-sm font-bold">This Week</Text>
-          <Text className="font-bold text-white text-3xl">$342</Text>
+          <Text className="font-bold text-white text-3xl">
+            {formatCurrency(weeklySpending, userData.currency.symbol)}
+          </Text>
         </View>
         <View className="flex-1 gap-2 border bg-[#1d1d1d] rounded-3xl p-4">
           <Text className="font-bold text-white text-2xl">🔥</Text>
           <Text className="text-white/70 text-sm font-bold">Daily Avg</Text>
-          <Text className="font-bold text-white text-3xl">$48</Text>
+          <Text className="font-bold text-white text-3xl">
+            {formatCurrency(dailyAvg, userData.currency.symbol)}
+          </Text>
         </View>
       </View>
 
@@ -173,7 +189,9 @@ const Index = () => {
             centerLabelComponent={() => (
               <View className="flex-1 items-center justify-center">
                 <Text className="text-white/70 text-sm">Total</Text>
-                <Text className="text-white font-bold text-3xl">$1.2K</Text>
+                <Text className="text-white font-bold text-3xl">
+                  {formatCurrency(total, userData.currency.symbol)}
+                </Text>
               </View>
             )}
           />
@@ -215,7 +233,7 @@ const Index = () => {
               style={{ borderRadius: 100 }}
               className="items-center justify-center flex">
               <TouchableOpacity
-                onPress={() => router.replace("/onboarding")}
+                onPress={() => router.push("/add-expense")}
                 className="flex items-center justify-center w-20 h-20 rounded-full">
                 <AntDesign name="plus" size={24} color="white" />
               </TouchableOpacity>
@@ -223,11 +241,18 @@ const Index = () => {
           </View>
 
           <FlatList
-            data={recentData}
+            data={expenses}
             contentContainerStyle={{ gap: 9, paddingBottom: 100 }}
             ListHeaderComponent={ListHeader}
             showsVerticalScrollIndicator={false}
-            keyExtractor={(item, index) => item.date + index}
+            ListEmptyComponent={() => (
+              <View className="flex w-full bg-[#1d1d1d] rounded-xl  p-4  flex-row gap-2  justify-center">
+                <Text className="text-white/70 text-sm">
+                  No any recent expenses yet
+                </Text>
+              </View>
+            )}
+            keyExtractor={(item) => String(item.date)}
             renderItem={({ item }) => (
               <TouchableOpacity className="flex w-full bg-[#1d1d1d] rounded-xl  p-4  flex-row gap-2  justify-between">
                 <View className="flex-row gap-3">
@@ -235,12 +260,23 @@ const Index = () => {
                     {mapCategory[item.category]}
                   </Text>
                   <View>
-                    <Text className="text-white font-bold">{item.title}</Text>
-                    <Text className="text-white/70 text-sm">{item.date}</Text>
+                    <Text className="text-white font-bold">{item.note}</Text>
+                    <Text className="text-white/70 text-sm">
+                      {item.date
+                        ? new Date(item.date).toLocaleDateString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : "No date"}
+                    </Text>
                   </View>
                 </View>
                 <View className="flex-1 w-full items-end ">
-                  <Text className="text-white font-bold">${item.amount}</Text>
+                  <Text className="text-white font-bold">
+                    {formatCurrency(item.amount, userData.currency.symbol)}
+                  </Text>
                   <Text className="text-sm  text-indigo-500">
                     {item.category}
                   </Text>

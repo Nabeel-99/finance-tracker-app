@@ -1,4 +1,5 @@
 import { Expenses } from "@/constants/interface";
+import { useUserData } from "@/context/UserContext";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -20,13 +21,35 @@ const AddExpense = () => {
     { label: "Clothing", icon: "👕" },
     { label: "Utilities", icon: "🏠" },
   ];
-  const [savedExpenses, setSavedExpenses] = useState<Expenses[]>([]);
+  const { userData } = useUserData();
+  const [storedExpenses, setStoredExpenses] = useState<Expenses[]>([]);
   const [data, setData] = useState({
     amount: "",
     note: "",
     category: "",
-    currency: "$",
   });
+
+  const [displayAmount, setDisplayAmount] = useState("");
+
+  const handleAmountChange = (text: string) => {
+    const cleaned = text.replace(/[^0-9.]/g, "");
+
+    const parts = cleaned.split(".");
+    const formatted =
+      parts.length > 2 ? parts[0] + "." + parts.slice(1).join("") : cleaned;
+
+    setData({ ...data, amount: formatted });
+
+    if (formatted) {
+      const [whole, decimal] = formatted.split(".");
+      const formattedWhole = parseFloat(whole).toLocaleString("en-US");
+      setDisplayAmount(
+        decimal !== undefined ? `${formattedWhole}.${decimal}` : formattedWhole
+      );
+    } else {
+      setDisplayAmount("");
+    }
+  };
   const [loading, setLoading] = useState(false);
   const [selectedCat, setSelectedCat] = useState<string | null>(null);
   const handleCategorySelect = (cat: string) => {
@@ -41,11 +64,11 @@ const AddExpense = () => {
         const expenses = await AsyncStorage.getItem("expenses");
         if (expenses) {
           const parsed = JSON.parse(expenses);
-          setSavedExpenses(Array.isArray(parsed) ? parsed : []);
+          setStoredExpenses(Array.isArray(parsed) ? parsed : []);
         }
       } catch (error) {
         console.log(error);
-        setSavedExpenses([]);
+        setStoredExpenses([]);
       }
     };
     loadExpenses();
@@ -56,16 +79,16 @@ const AddExpense = () => {
     try {
       setLoading(true);
       const newExpense = {
-        amount: data.amount,
+        amount: Number(data.amount),
         note: data.note,
         category: data.category,
-        currency: data.currency,
+        date: new Date(),
       };
-      const updated = [...savedExpenses, newExpense];
+      const updated = [...storedExpenses, newExpense];
       await AsyncStorage.setItem("expenses", JSON.stringify(updated));
       console.log("saved", data);
-
-      setData({ amount: "", note: "", category: "", currency: "$" });
+      setData({ amount: "", note: "", category: "" });
+      setDisplayAmount("");
       setSelectedCat(null);
       router.replace("/(tabs)");
     } catch (error) {
@@ -81,7 +104,7 @@ const AddExpense = () => {
         <TouchableOpacity
           onPress={() => router.replace("/(tabs)")}
           className="border flex items-center justify-center  w-10 h-10 rounded-full text-black bg-white">
-          <Text className="text-xl font-bold">x</Text>
+          <Text className="text-xl font-bold">X</Text>
         </TouchableOpacity>
       </View>
       <ScrollView
@@ -93,15 +116,15 @@ const AddExpense = () => {
           <View className=" flex-row items-center border border-[#ffffff50] bg-[#111111] p-5 rounded-xl">
             <Text className="text-white font-bold text-2xl">
               {" "}
-              {data.currency}
+              {userData.currency.symbol}
             </Text>
             <TextInput
               className="font-bold text-2xl text-white"
               placeholder="Enter amount"
               placeholderTextColor={"#ffffff50"}
               keyboardType="decimal-pad"
-              value={data.amount}
-              onChangeText={(text) => setData({ ...data, amount: text })}
+              value={displayAmount}
+              onChangeText={handleAmountChange}
             />
           </View>
         </View>
