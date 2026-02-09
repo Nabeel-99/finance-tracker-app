@@ -1,145 +1,171 @@
+import { Expenses } from "@/constants/interface";
+import { formatCurrency, mapCategory } from "@/constants/utils";
+import { useUserData } from "@/context/UserContext";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { BarChart } from "react-native-gifted-charts";
 
 const analytics = () => {
   const tabs = ["Week", "Month", "3 Months", "Year"];
   const [activeTab, setActiveTab] = useState("Week");
-  const weeklySpending = [
-    { day: "Mon", spent: 18.5 },
-    { day: "Tue", spent: 22.3 },
-    { day: "Wed", spent: 15.0 },
-    { day: "Thu", spent: 27.9 },
-    { day: "Fri", spent: 31.4 },
-    { day: "Sat", spent: 9.2 },
-    { day: "Sun", spent: 5.47 },
-  ];
-  const weekData = weeklySpending.map((item) => ({
-    value: Number(item.spent.toFixed(2)),
-    label: item.day,
-  }));
-  const chartDataByTab = {
-    Week: [
-      { value: 18.5, label: "Mon" },
-      { value: 22.3, label: "Tue" },
-      { value: 15.0, label: "Wed" },
-      { value: 27.9, label: "Thu" },
-      { value: 31.4, label: "Fri" },
-      { value: 9.2, label: "Sat" },
-      { value: 5.47, label: "Sun" },
-    ],
-    Month: [
-      { value: 120, label: "Week 1" },
-      { value: 145, label: "Week 2" },
-      { value: 98, label: "Week 3" },
-      { value: 167, label: "Week 4" },
-    ],
-    "3 Months": [
-      { value: 456, label: "Oct" },
-      { value: 520, label: "Nov" },
-      { value: 489, label: "Dec" },
-    ],
-    Year: [
-      { value: 380, label: "Jan" },
-      { value: 420, label: "Feb" },
-      { value: 395, label: "Mar" },
-      { value: 450, label: "Apr" },
-      { value: 510, label: "May" },
-      { value: 478, label: "Jun" },
-      { value: 502, label: "Jul" },
-      { value: 445, label: "Aug" },
-      { value: 490, label: "Sep" },
-      { value: 456, label: "Oct" },
-      { value: 520, label: "Nov" },
-      { value: 489, label: "Dec" },
-    ],
+  const [expenses, setExpenses] = useState<Expenses[]>([]);
+  const { userData } = useUserData();
+  useEffect(() => {
+    loadExpenses();
+  }, []);
+
+  const loadExpenses = async () => {
+    try {
+      const saved = await AsyncStorage.getItem("expenses");
+      if (saved) {
+        setExpenses(JSON.parse(saved));
+      }
+    } catch (error) {
+      console.error("Error loading expenses:", error);
+    }
   };
 
-  const currentChartData =
-    chartDataByTab[activeTab as keyof typeof chartDataByTab];
+  // Helper: Filter expenses by time period
+  const getExpensesByPeriod = (period: string) => {
+    const now = new Date();
 
-  const insightsByTab = {
-    Week: [
-      {
-        icon: "📈",
-        title: "Spending Up 15%",
-        description: `You spent 15% more this week compared to last week. Consider reviewing your budget.`,
-      },
-      {
-        icon: "🍔",
-        title: "Top Category: Food",
-        description: `Food is your highest spending category at $456 this month. That's 36% of your total.`,
-      },
-      {
-        icon: "💡",
-        title: "Save $200",
-        description: `You could save $200 monthly by reducing food expenses by just $6.50 per day.`,
-      },
-    ],
-    Month: [
-      {
-        icon: "📊",
-        title: "Consistent Spending",
-        description: `Your spending has been relatively stable this month, averaging $132.50 per week.`,
-      },
-      {
-        icon: "🚗",
-        title: "Transport Costs Rising",
-        description: `Transportation expenses increased by 23% this month. Consider carpooling or public transit.`,
-      },
-      {
-        icon: "🎯",
-        title: "Budget Goal Achieved",
-        description: `Great job! You stayed within your $600 monthly budget with $70 to spare.`,
-      },
-    ],
-    "3 Months": [
-      {
-        icon: "📉",
-        title: "Quarterly Savings",
-        description: `You've saved $340 over the last 3 months by cutting unnecessary subscriptions.`,
-      },
-      {
-        icon: "🛍️",
-        title: "Shopping Spike in Nov",
-        description: `November saw a 28% increase in shopping expenses, likely due to holiday purchases.`,
-      },
+    if (period === "Week") {
+      const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      return expenses.filter((exp) => new Date(exp.date) >= weekAgo);
+    }
+
+    if (period === "Month") {
+      const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      return expenses.filter((exp) => new Date(exp.date) >= monthAgo);
+    }
+
+    if (period === "3 Months") {
+      const threeMonthsAgo = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+      return expenses.filter((exp) => new Date(exp.date) >= threeMonthsAgo);
+    }
+
+    if (period === "Year") {
+      const yearAgo = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
+      return expenses.filter((exp) => new Date(exp.date) >= yearAgo);
+    }
+
+    return expenses;
+  };
+
+  // Build chart data dynamically - memoized to prevent unnecessary recalculations
+  const chartData = useMemo(() => {
+    const periodExpenses = getExpensesByPeriod(activeTab);
+
+    if (activeTab === "Week") {
+      const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      return days.map((day) => {
+        const dayExpenses = periodExpenses.filter((exp) => {
+          const expDay = new Date(exp.date).toLocaleDateString("en-US", {
+            weekday: "short",
+          });
+          return expDay === day;
+        });
+        const total = dayExpenses.reduce((sum, exp) => sum + exp.amount, 0);
+        return { value: total || 0, label: day };
+      });
+    }
+
+    if (activeTab === "Year") {
+      const months = [];
+      const now = new Date();
+      for (let i = 11; i >= 0; i--) {
+        const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const monthExpenses = periodExpenses.filter((exp) => {
+          const expDate = new Date(exp.date);
+          return (
+            expDate.getMonth() === date.getMonth() &&
+            expDate.getFullYear() === date.getFullYear()
+          );
+        });
+        const total = monthExpenses.reduce((sum, exp) => sum + exp.amount, 0);
+        months.push({
+          value: total || 0,
+          label: date.toLocaleDateString("en-US", { month: "short" }),
+        });
+      }
+      return months;
+    }
+
+    // Default for Month and 3 Months (simplified)
+    return [
+      { value: 0, label: "Week 1" },
+      { value: 0, label: "Week 2" },
+      { value: 0, label: "Week 3" },
+      { value: 0, label: "Week 4" },
+    ];
+  }, [activeTab, expenses]);
+
+  // Generate insights dynamically - memoized
+  const insights = useMemo(() => {
+    const periodExpenses = getExpensesByPeriod(activeTab);
+
+    if (periodExpenses.length === 0) {
+      return [
+        {
+          icon: "📊",
+          title: "No Data Yet",
+          description: "Add some expenses to see your spending insights here.",
+        },
+      ];
+    }
+
+    const total = periodExpenses.reduce(
+      (sum, exp) => sum + Number(exp.amount),
+      0
+    );
+
+    // Find top category
+    const categoryTotals: { [key: string]: number } = {};
+    periodExpenses.forEach((exp) => {
+      categoryTotals[exp.category] =
+        (categoryTotals[exp.category] || 0) + exp.amount;
+    });
+
+    const sortedCategories = Object.entries(categoryTotals).sort(
+      (a, b) => b[1] - a[1]
+    );
+
+    if (sortedCategories.length === 0) {
+      return [
+        {
+          icon: "📊",
+          title: "No Categories",
+          description: "Start tracking to see insights.",
+        },
+      ];
+    }
+
+    const topCategory = sortedCategories[0];
+    const topCategoryIcon = mapCategory[topCategory[0]] || "📊";
+
+    return [
       {
         icon: "💰",
-        title: "Total Spent: $1,465",
-        description: `Your quarterly average is $488/month, which is 12% below your annual target.`,
-      },
-    ],
-    Year: [
-      {
-        icon: "🎉",
-        title: "Annual Summary",
-        description: `You spent $5,535 this year, staying 8% under your $6,000 annual budget. Excellent!`,
+        title: `Total Spent: ${formatCurrency(total, `${userData.currency.symbol}`)}`,
+        description: `You've spent ${formatCurrency(total, `${userData.currency.symbol}`)} during this ${activeTab.toLowerCase()}.`,
       },
       {
-        icon: "📱",
-        title: "Top Expense: Subscriptions",
-        description: `Subscriptions cost you $840 annually. Review which ones you actually use.`,
+        icon: topCategoryIcon,
+        title: `Top Category: ${topCategory[0]}`,
+        description: `${topCategory[0]} is your highest spending at ${formatCurrency(topCategory[1], `${userData.currency.symbol}`)}.`,
       },
-      {
-        icon: "🌟",
-        title: "Best Month: March",
-        description: `March had your lowest spending at $395. You focused on home-cooked meals and avoided impulse buys.`,
-      },
-    ],
-  };
-
-  const currentInsights =
-    insightsByTab[activeTab as keyof typeof insightsByTab];
+    ];
+  }, [activeTab, expenses]);
 
   return (
-    <View className="flex-1 gap-2 bg-black pt-10  px-6">
+    <View className="flex-1 gap-2 bg-white dark:bg-black pt-10 px-6">
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ gap: 6, paddingBottom: 100 }}>
-        <Text className="text-white text-4xl font-bold">Analytics</Text>
-        <Text className="text-white/70">Track your spending patterns</Text>
+        <Text className=" dark:text-white text-4xl font-bold">Analytics</Text>
+        <Text className="dark:text-white/70">Track your spending patterns</Text>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -163,10 +189,13 @@ const analytics = () => {
             </TouchableOpacity>
           ))}
         </ScrollView>
-        <View className="flex-1 mt-4 bg-[#1d1d1d] rounded-3xl p-6  gap-4">
-          <Text className="text-white text-2xl font-bold">Spending Trend</Text>
+        <View className="flex-1 mt-4 bg-gray-100 dark:bg-[#1d1d1d] rounded-3xl p-6  gap-4">
+          <Text className="dark:text-white text-2xl font-bold">
+            Spending Trend
+          </Text>
           <BarChart
-            data={currentChartData}
+            key={activeTab}
+            data={chartData}
             showLine={false}
             roundedTop
             noOfSections={4}
@@ -187,20 +216,21 @@ const analytics = () => {
             frontColor="#764ba2"
             gradientColor="#667eea"
             showGradient
-            animationDuration={600}
             isAnimated
           />
         </View>
-        <Text>Insights</Text>
+        <Text className="dark:text-white text-2xl font-bold mt-2">
+          Insights
+        </Text>
         <View className="flex-1 gap-2">
-          {currentInsights.map((insight, index) => (
+          {insights.map((insight, index) => (
             <View
               key={index}
-              className="bg-[#1d1d1d] rounded-3xl border-l-4 border-l-[#667eea] border py-4 px-6 flex-1 gap-1">
-              <Text className="font-bold text-white text-sm">
+              className="bg-gray-100 dark:bg-[#1d1d1d] rounded-3xl border-l-4 border-l-[#667eea] dark:border py-4 px-6 flex-1 gap-1">
+              <Text className="font-bold dark:text-white text-sm">
                 {insight.icon} {insight.title}
               </Text>
-              <Text className="text-white/40 text-sm">
+              <Text className="dark:text-white/40 text-sm">
                 {insight.description}
               </Text>
             </View>

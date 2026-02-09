@@ -6,6 +6,8 @@ interface UserContextType {
   userData: User;
   setUserData: (data: User) => Promise<void>;
   clearUserData: () => Promise<void>;
+  updateCategoryBudget: (category: string, limit: number) => Promise<void>;
+  clearAllExpenses: () => Promise<void>;
   isLoading: boolean;
 }
 const UserContext = createContext<UserContextType | undefined>(undefined);
@@ -13,9 +15,9 @@ const UserContext = createContext<UserContextType | undefined>(undefined);
 export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const [userData, setUserData] = useState<User>({
     name: "",
-    email: "",
     monthlyBudget: "",
     currency: { code: "USD", name: "US Dollar", symbol: "$", flag: "🇺🇸" },
+    categoryBudgets: {},
   });
   const [isLoading, setIsLoading] = useState(true);
 
@@ -44,14 +46,53 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
+  const updateCategoryBudget = async (category: string, limit: number) => {
+    try {
+      const newData = {
+        ...userData,
+        categoryBudgets: {
+          ...userData.categoryBudgets,
+          [category]: { limit },
+        },
+      };
+      setUserData(newData);
+      await AsyncStorage.setItem("userData", JSON.stringify(newData));
+    } catch (error) {
+      console.log("error updating category budget", error);
+    }
+  };
+
   const clearUserData = async () => {
     try {
       await AsyncStorage.removeItem("userData");
       setUserData({
         name: "",
-        email: "",
         monthlyBudget: "",
         currency: { code: "USD", name: "US Dollar", symbol: "$", flag: "🇺🇸" },
+        categoryBudgets: {},
+      });
+    } catch (error) {
+      console.log("error", error);
+    }
+  };
+
+  const clearAllExpenses = async () => {
+    try {
+      await AsyncStorage.removeItem("expenses");
+    } catch (error) {
+      console.log("error", error);
+    }
+  };
+  const clearAllData = async () => {
+    try {
+      await AsyncStorage.removeItem("userData");
+      await AsyncStorage.removeItem("expenses");
+      setUserData({
+        name: "",
+
+        monthlyBudget: "",
+        currency: { code: "USD", name: "US Dollar", symbol: "$", flag: "🇺🇸" },
+        categoryBudgets: {},
       });
     } catch (error) {
       console.log("error", error);
@@ -64,9 +105,10 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         userData,
         setUserData: updateUserData,
         clearUserData,
+        updateCategoryBudget,
+        clearAllExpenses,
         isLoading,
-      }}
-    >
+      }}>
       {children}
     </UserContext.Provider>
   );

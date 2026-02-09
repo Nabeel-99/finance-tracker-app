@@ -10,30 +10,76 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+
 const GetStarted = () => {
   const { userData, setUserData } = useUserData();
   const [formData, setFormData] = useState({
     name: "",
-    email: "",
     monthlyBudget: "",
-    currency: userData.currency || {
+    currency: {
       code: "USD",
       name: "US Dollar",
       symbol: "$",
       flag: "🇺🇸",
     },
   });
+  const [displayAmount, setDisplayAmount] = useState("");
 
+  // Initialize form data ONCE on mount
   useEffect(() => {
     setFormData({
       name: userData.name || "",
-      email: userData.email || "",
       monthlyBudget: userData.monthlyBudget || "",
-      currency: userData.currency || formData.currency,
+      currency: userData.currency || {
+        code: "USD",
+        name: "US Dollar",
+        symbol: "$",
+        flag: "🇺🇸",
+      },
     });
-  }, [userData.currency]);
+
+    if (userData.monthlyBudget) {
+      const budget = String(userData.monthlyBudget);
+      const [whole, decimal] = budget.split(".");
+      const formattedWhole = parseFloat(whole).toLocaleString("en-US");
+      setDisplayAmount(
+        decimal !== undefined ? `${formattedWhole}.${decimal}` : formattedWhole
+      );
+    }
+  }, []); // ✅ Empty dependency array - only runs once
+
+  // Update ONLY currency when it changes (not name or budget)
+  useEffect(() => {
+    if (userData.currency) {
+      setFormData((prev) => ({
+        ...prev, // ✅ Keep existing name and budget
+        currency: userData.currency,
+      }));
+    }
+  }, [userData.currency?.code]); // ✅ Only watch currency code
+
+  const handleAmountChange = (text: string) => {
+    const cleaned = text.replace(/[^0-9.]/g, "");
+
+    const parts = cleaned.split(".");
+    const formatted =
+      parts.length > 2 ? parts[0] + "." + parts.slice(1).join("") : cleaned;
+
+    if (formatted) {
+      const [whole, decimal] = formatted.split(".");
+      const formattedWhole = parseFloat(whole).toLocaleString("en-US");
+      setDisplayAmount(
+        decimal !== undefined ? `${formattedWhole}.${decimal}` : formattedWhole
+      );
+    } else {
+      setDisplayAmount("");
+    }
+    setFormData({ ...formData, monthlyBudget: formatted });
+  };
+
   const handleContinue = async () => {
-    if (!formData.name || !formData.email || !formData.monthlyBudget) {
+    console.log("Form data", formData);
+    if (!formData.name || !formData.monthlyBudget) {
       return alert("Please fill all the fields");
     }
     try {
@@ -63,24 +109,10 @@ const GetStarted = () => {
               placeholderTextColor={"#ffffff50"}
               value={formData.name}
               onChangeText={(text) => setFormData({ ...formData, name: text })}
-              autoCapitalize="none"
+              autoCapitalize="words"
             />
           </View>
 
-          {/* Email (optional) */}
-          <View className="flex-1 gap-2 ">
-            <Text className="text-white/80 text-base uppercase">
-              EMAIL (OPTIONAL)
-            </Text>
-            <TextInput
-              className=" text-xl text-white border border-[#ffffff50] bg-[#111111] p-4 rounded-xl"
-              placeholder="johndoe@gmail.com"
-              placeholderTextColor={"#ffffff50"}
-              value={formData.email}
-              onChangeText={(text) => setFormData({ ...formData, email: text })}
-              autoCapitalize="none"
-            />
-          </View>
           {/* Monthly Budget */}
           <View className="flex-1 gap-2 ">
             <Text className="text-white/80 text-base uppercase">
@@ -88,12 +120,11 @@ const GetStarted = () => {
             </Text>
             <TextInput
               className=" text-xl text-white border border-[#ffffff50] bg-[#111111] p-4 rounded-xl"
-              placeholder="$2000"
+              placeholder="2000"
               placeholderTextColor={"#ffffff50"}
-              value={formData.monthlyBudget}
-              onChangeText={(text) =>
-                setFormData({ ...formData, monthlyBudget: text })
-              }
+              value={displayAmount}
+              onChangeText={handleAmountChange}
+              keyboardType="decimal-pad"
             />
           </View>
           {/* Currency */}
@@ -103,7 +134,7 @@ const GetStarted = () => {
               className="flex flex-row justify-between text-xl text-white border border-[#ffffff50] bg-[#111111] p-4 rounded-xl"
               activeOpacity={0.7}
               onPress={() => router.push("/currency")}>
-              <Text className="text-white/80 text-base uppercase">
+              <Text className="text-white text-base">
                 {formData.currency.flag} {formData.currency.code}
               </Text>
               <Entypo name="chevron-small-right" size={24} color="#ffffff90" />

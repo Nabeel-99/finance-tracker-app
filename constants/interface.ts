@@ -16,7 +16,11 @@ export interface Currency {
 
 export interface User {
   name: string;
-  email: string;
   monthlyBudget: string;
   currency: Currency;
+  categoryBudgets?: {
+    [category: string]: {
+      limit: number;
+    };
+  };
 }

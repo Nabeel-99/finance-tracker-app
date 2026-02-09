@@ -7,6 +7,14 @@ export const mapCategory: Record<string, string> = {
   Utilities: "🏠",
 };
 
+export const gridCategories: Record<string, string>[] = [
+  { label: "Food", icon: "🍔" },
+  { label: "Transport", icon: "🚗" },
+  { label: "Gaming", icon: "🎮" },
+  { label: "Health", icon: "💊" },
+  { label: "Clothing", icon: "👕" },
+  { label: "Utilities", icon: "🏠" },
+];
 export const CATEGORY_COLORS: Record<string, string> = {
   Food: "#0EA5E9", // Blue
   Transport: "#06B6D4", // Cyan
@@ -39,4 +47,8 @@ export const formatCurrency = (value: number, symbol: string = "$"): string => {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
+};
+
+export const getCategoryColor = (category: string) => {
+  return CATEGORY_COLORS[category] || "#6B7280";
 };
